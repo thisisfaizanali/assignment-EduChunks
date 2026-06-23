@@ -28,6 +28,7 @@
             padding: 12px;
             border-bottom: 1px solid #e5e7eb;
             background: #f8fafc;
+            align-items: center;
         }
 
         .toolbar button {
@@ -49,6 +50,20 @@
             background: #111827;
             color: white;
             border-color: #111827;
+        }
+
+        .sync-indicator {
+            margin-left: auto;
+            font-size: 12px;
+            font-weight: 600;
+            color: #16a34a;
+
+            opacity: 0;
+            transition: opacity 200ms ease;
+        }
+
+        .sync-indicator.active {
+            opacity: 1;
         }
 
         .editor {
@@ -80,6 +95,10 @@
         <button id="strikeBtn" title="Strikethrough">
             <s>S</s>
         </button>
+
+        <div id="syncIndicator" class="sync-indicator">
+            ✓ Synced
+        </div>
     </div>
 
     <div id="editor" class="editor" contenteditable="true"></div>
@@ -91,11 +110,23 @@
 
         const editorId =
             params.get("editorId") || "unknown";
-        const editor = document.getElementById("editor");
 
-        const boldBtn = document.getElementById("boldBtn");
-        const italicBtn = document.getElementById("italicBtn");
-        const strikeBtn = document.getElementById("strikeBtn");
+        const editor =
+            document.getElementById("editor");
+
+        const boldBtn =
+            document.getElementById("boldBtn");
+
+        const italicBtn =
+            document.getElementById("italicBtn");
+
+        const strikeBtn =
+            document.getElementById("strikeBtn");
+
+        const syncIndicator =
+            document.getElementById("syncIndicator");
+
+        let syncTimeout;
 
         function sendContentChange() {
             window.parent.postMessage(
@@ -124,45 +155,81 @@
 
             strikeBtn.classList.toggle(
                 "active",
-                document.queryCommandState("strikeThrough")
+                document.queryCommandState(
+                    "strikeThrough"
+                )
             );
+        }
+
+        function showSyncIndicator() {
+            syncIndicator.classList.add("active");
+
+            clearTimeout(syncTimeout);
+
+            syncTimeout = setTimeout(() => {
+                syncIndicator.classList.remove(
+                    "active"
+                );
+            }, 1000);
         }
 
         boldBtn.addEventListener("click", () => {
             document.execCommand("bold");
+
             editor.focus();
+
             updateToolbarState();
         });
 
         italicBtn.addEventListener("click", () => {
             document.execCommand("italic");
+
             editor.focus();
+
             updateToolbarState();
         });
 
         strikeBtn.addEventListener("click", () => {
-            document.execCommand("strikeThrough");
+            document.execCommand(
+                "strikeThrough"
+            );
+
             editor.focus();
+
             updateToolbarState();
         });
 
-        editor.addEventListener("keyup", updateToolbarState);
-        editor.addEventListener("mouseup", updateToolbarState);
+        editor.addEventListener(
+            "keyup",
+            updateToolbarState
+        );
+
+        editor.addEventListener(
+            "mouseup",
+            updateToolbarState
+        );
+
         editor.addEventListener("input", () => {
             sendContentChange();
         });
-        window.addEventListener("message", (event) => {
-            // console.log(
-            //     `[EDITOR ${editorId} RECEIVED]`,
-            //     event.data
-            // );
 
-            const message = event.data;
+        window.addEventListener(
+            "message",
+            (event) => {
+                const message = event.data;
 
-            if (message.type === "APPLY_CONTENT") {
-                editor.innerHTML = message.payload.html;
+                if (
+                    message.type ===
+                    "APPLY_CONTENT"
+                ) {
+                    editor.innerHTML =
+                        message.payload.html;
+
+                    showSyncIndicator();
+                }
             }
-        });
+        );
+
         updateToolbarState();
     </script>
 </body>
