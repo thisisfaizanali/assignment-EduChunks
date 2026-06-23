@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>Rich Text Editor</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Inter, system-ui, sans-serif;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background: #ffffff;
+        }
+
+        .toolbar {
+            display: flex;
+            gap: 8px;
+            padding: 12px;
+            border-bottom: 1px solid #e5e7eb;
+            background: #f8fafc;
+        }
+
+        .toolbar button {
+            width: 40px;
+            height: 40px;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            background: white;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.2s ease;
+        }
+
+        .toolbar button:hover {
+            background: #f3f4f6;
+        }
+
+        .toolbar button.active {
+            background: #111827;
+            color: white;
+            border-color: #111827;
+        }
+
+        .editor {
+            flex: 1;
+            padding: 16px;
+            outline: none;
+            overflow-y: auto;
+            line-height: 1.6;
+            font-size: 16px;
+        }
+
+        .editor:empty::before {
+            content: "Start typing...";
+            color: #9ca3af;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="toolbar">
+        <button id="boldBtn" title="Bold">
+            <strong>B</strong>
+        </button>
+
+        <button id="italicBtn" title="Italic">
+            <em>I</em>
+        </button>
+
+        <button id="strikeBtn" title="Strikethrough">
+            <s>S</s>
+        </button>
+    </div>
+
+    <div id="editor" class="editor" contenteditable="true"></div>
+
+    <script>
+        const params = new URLSearchParams(
+            window.location.search
+        );
+
+        const editorId =
+            params.get("editorId") || "unknown";
+        const editor = document.getElementById("editor");
+
+        const boldBtn = document.getElementById("boldBtn");
+        const italicBtn = document.getElementById("italicBtn");
+        const strikeBtn = document.getElementById("strikeBtn");
+
+        function sendContentChange() {
+            window.parent.postMessage(
+                {
+                    type: "CONTENT_CHANGE",
+
+                    payload: {
+                        html: editor.innerHTML,
+                        sourceId: editorId,
+                    },
+                },
+                window.location.origin
+            );
+        }
+
+        function updateToolbarState() {
+            boldBtn.classList.toggle(
+                "active",
+                document.queryCommandState("bold")
+            );
+
+            italicBtn.classList.toggle(
+                "active",
+                document.queryCommandState("italic")
+            );
+
+            strikeBtn.classList.toggle(
+                "active",
+                document.queryCommandState("strikeThrough")
+            );
+        }
+
+        boldBtn.addEventListener("click", () => {
+            document.execCommand("bold");
+            editor.focus();
+            updateToolbarState();
+        });
+
+        italicBtn.addEventListener("click", () => {
+            document.execCommand("italic");
+            editor.focus();
+            updateToolbarState();
+        });
+
+        strikeBtn.addEventListener("click", () => {
+            document.execCommand("strikeThrough");
+            editor.focus();
+            updateToolbarState();
+        });
+
+        editor.addEventListener("keyup", updateToolbarState);
+        editor.addEventListener("mouseup", updateToolbarState);
+        editor.addEventListener("input", () => {
+            sendContentChange();
+        });
+        window.addEventListener("message", (event) => {
+            // console.log(
+            //     `[EDITOR ${editorId} RECEIVED]`,
+            //     event.data
+            // );
+
+            const message = event.data;
+
+            if (message.type === "APPLY_CONTENT") {
+                editor.innerHTML = message.payload.html;
+            }
+        });
+        updateToolbarState();
+    </script>
+</body>
+
+</html>
