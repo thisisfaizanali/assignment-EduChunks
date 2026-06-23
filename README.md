@@ -1,75 +1,78 @@
-# React + TypeScript + Vite
+# EduChunks: Bidirectional Rich Text Sync
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+EduChunks is a real-time, bidirectional rich text editor synchronization platform. It features two independent iframe-based text editors that synchronize their content and formatting seamlessly using HTML5 `postMessage` APIs via a parent mediator application.
 
-Currently, two official plugins are available:
+The project is built on **React**, **TypeScript**, and **Vite** for the dashboard host, and **Vanilla JavaScript/HTML5** for the sandboxed editor frame environments.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+---
 
-## React Compiler
+## 🚀 Key Features
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+* **Bidirectional Sync**: Typing or editing text in Editor A instantly updates Editor B, and vice versa.
+* **Format Syncing**: Text styling (Bold, Italic, Strikethrough) is synchronized in real-time across frames.
+* **Selection & Cursor Preservation**: Special mapping logic keeps your cursor position and selection intact when a sync payload is applied, preventing cursor jumps or typing interruptions.
+* **Host Broker Dashboard**: A central dashboard monitoring message exchange statistics, current sync state, and real-time event logs tracking packet routing from source to destination.
+* **Clean Dark UI**: Styled using Tailwind CSS with premium dark-mode aesthetics.
 
-## Expanding the ESLint configuration
+---
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## 🏗️ Architecture & Communication Flow
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+The application is structured around a **Mediator Design Pattern** where the parent window orchestrates communication between the child frames.
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+```mermaid
+sequenceDiagram
+    autonumber
+    actor User
+    participant Editor A (Iframe)
+    participant Host Dashboard (Parent)
+    participant Editor B (Iframe)
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+    User->>Editor A: Input / Style Change
+    Note over Editor A: Capture Selection & Content
+    Editor A->>Host Dashboard: postMessage(CONTENT_CHANGE, payload)
+    Note over Host Dashboard: Log event & Update Stats
+    Host Dashboard->>Editor B: postMessage(APPLY_CONTENT, payload)
+    Note over Editor B: Save Current Selection
+    Note over Editor B: Apply New InnerHTML
+    Note over Editor B: Restore Cursor / Selection
+    Note over Editor B: Flash "✓ Synced" Indicator
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+1. **Change Detection**: When a input change or styling action occurs in a child editor (e.g. Editor A), it triggers an input listener and posts a `CONTENT_CHANGE` message to `window.parent`.
+2. **Event Routing**: The Host Dashboard listens to incoming window messages. It decodes the payload, registers the sync stats, adds an entry to the reactive `logStore`, and forwards the HTML payload to all other registered editor frames via `APPLY_CONTENT`.
+3. **Restoring Cursor State**: When Editor B receives `APPLY_CONTENT`, it saves the cursor's character offset from the start of the editor text content node, replaces `innerHTML`, and dynamically traverses the new text DOM nodes to restore the exact range and cursor position.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+---
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## 📁 File Structure Reference
 
-```
+* **[`public/editor.html`](file:///c:/Users/Sukuna/Web%20Development/educhunks-iframe-sync/public/editor.html)**: The sandboxed editor instance loaded into iframes. Contains the inline WYSIWYG editor container, custom formatting controls, selection tracking, and message receipt logic.
+* **[`src/components/Dashboard.tsx`](file:///c:/Users/Sukuna/Web%20Development/educhunks-iframe-sync/src/components/Dashboard.tsx)**: The main layout containing dashboard header, stat cards, editor layout, and logs.
+* **[`src/components/EditorFrame.tsx`](file:///c:/Users/Sukuna/Web%20Development/educhunks-iframe-sync/src/components/EditorFrame.tsx)**: Component that mounts the `iframe` and registers its `Window` context in the registry upon loading.
+* **[`src/iframe/iframeRegistry.ts`](file:///c:/Users/Sukuna/Web%20Development/educhunks-iframe-sync/src/iframe/iframeRegistry.ts)**: A registry mapping active iframe editor IDs to their corresponding browser window references.
+* **[`src/iframe/messageBroker.ts`](file:///c:/Users/Sukuna/Web%20Development/educhunks-iframe-sync/src/iframe/messageBroker.ts)**: Implements broadcast logic to route messages to other frames and append logs.
+* **[`src/iframe/setupMessageListener.ts`](file:///c:/Users/Sukuna/Web%20Development/educhunks-iframe-sync/src/iframe/setupMessageListener.ts)**: Initializer for the parent host message listener.
+* **[`src/logs/logStore.ts`](file:///c:/Users/Sukuna/Web%20Development/educhunks-iframe-sync/src/logs/logStore.ts)**: A lightweight reactive state store implementing the observer pattern for logging sync events.
+
+---
+
+## 🛠️ Getting Started
+
+### Prerequisites
+
+Ensure you have [Node.js](https://nodejs.org) installed on your system.
+
+### Installation
+
+1. Install project dependencies:
+   ```bash
+   npm install
+   ```
+
+2. Spin up the local development server:
+   ```bash
+   npm run dev
+   ```
+
+3. Open the local address in your browser (typically `http://localhost:5173`).
