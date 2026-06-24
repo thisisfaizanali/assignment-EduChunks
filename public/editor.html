@@ -173,6 +173,103 @@
             }, 1000);
         }
 
+        function saveSelection() {
+            const selection = window.getSelection();
+
+            if (!selection.rangeCount) {
+                return null;
+            }
+
+            const range = selection.getRangeAt(0);
+
+            const preSelectionRange =
+                range.cloneRange();
+
+            preSelectionRange.selectNodeContents(
+                editor
+            );
+
+            preSelectionRange.setEnd(
+                range.startContainer,
+                range.startOffset
+            );
+
+            const start =
+                preSelectionRange.toString().length;
+
+            return {
+                start,
+                end:
+                    start +
+                    range.toString().length,
+            };
+        }
+
+        function restoreSelection(savedSelection) {
+            if (!savedSelection) {
+                return;
+            }
+
+            const selection =
+                window.getSelection();
+
+            const range =
+                document.createRange();
+
+            let charIndex = 0;
+
+            let startFound = false;
+
+            const nodeStack = [editor];
+
+            let node;
+
+            range.setStart(editor, 0);
+            range.collapse(true);
+
+            while (
+                (node = nodeStack.pop()) &&
+                !startFound
+            ) {
+                if (node.nodeType === 3) {
+                    const nextCharIndex =
+                        charIndex +
+                        node.length;
+
+                    if (
+                        savedSelection.start >=
+                        charIndex &&
+                        savedSelection.start <=
+                        nextCharIndex
+                    ) {
+                        range.setStart(
+                            node,
+                            savedSelection.start -
+                            charIndex
+                        );
+
+                        range.collapse(true);
+
+                        startFound = true;
+                    }
+
+                    charIndex = nextCharIndex;
+                } else {
+                    let i =
+                        node.childNodes.length;
+
+                    while (i--) {
+                        nodeStack.push(
+                            node.childNodes[i]
+                        );
+                    }
+                }
+            }
+
+            selection.removeAllRanges();
+            selection.addRange(range);
+        }
+
         boldBtn.addEventListener("click", () => {
             document.execCommand("bold");
 
@@ -216,14 +313,26 @@
         window.addEventListener(
             "message",
             (event) => {
-                const message = event.data;
 
                 if (
-                    message.type ===
-                    "APPLY_CONTENT"
+                    event.origin !==
+                    window.location.origin
                 ) {
+                    return;
+                }
+
+                const message = event.data;
+
+                if (message.type === "APPLY_CONTENT") {
+                    const savedSelection =
+                        saveSelection();
+
                     editor.innerHTML =
                         message.payload.html;
+
+                    restoreSelection(
+                        savedSelection
+                    );
 
                     showSyncIndicator();
                 }

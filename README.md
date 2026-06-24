@@ -1,78 +1,150 @@
-# EduChunks: Bidirectional Rich Text Sync
+# EduChunks — Iframe Rich Text Sync
 
-EduChunks is a real-time, bidirectional rich text editor synchronization platform. It features two independent iframe-based text editors that synchronize their content and formatting seamlessly using HTML5 `postMessage` APIs via a parent mediator application.
+A real-time rich text synchronization system built for the EduChunks Engineering Intern assessment.
 
-The project is built on **React**, **TypeScript**, and **Vite** for the dashboard host, and **Vanilla JavaScript/HTML5** for the sandboxed editor frame environments.
+The application consists of two independent, isolated iframe-based editors that communicate with a host dashboard using the HTML5 `postMessage` API. Changes made in one editor are synchronized to the other in real time while preventing message loops.
 
----
-
-## 🚀 Key Features
-
-* **Bidirectional Sync**: Typing or editing text in Editor A instantly updates Editor B, and vice versa.
-* **Format Syncing**: Text styling (Bold, Italic, Strikethrough) is synchronized in real-time across frames.
-* **Selection & Cursor Preservation**: Special mapping logic keeps your cursor position and selection intact when a sync payload is applied, preventing cursor jumps or typing interruptions.
-* **Host Broker Dashboard**: A central dashboard monitoring message exchange statistics, current sync state, and real-time event logs tracking packet routing from source to destination.
-* **Clean Dark UI**: Styled using Tailwind CSS with premium dark-mode aesthetics.
+The host application is built using React, TypeScript, and Vite, while the isolated editors run on vanilla HTML, CSS, and JavaScript.
 
 ---
 
-## 🏗️ Architecture & Communication Flow
+## Features
 
-The application is structured around a **Mediator Design Pattern** where the parent window orchestrates communication between the child frames.
+- **Bidirectional Sync**: Real-time content updates synchronized across editors.
+- **Rich Text Controls**: Formatting support for Bold, Italic, and Strikethrough commands.
+- **Active State Toolbar**: Real-time styling indicators in the editor toolbars mapping current selection formatting.
+- **Message Broker Architecture**: Host-level mediator routing messages between frames while preventing message looping.
+- **Origin Validation**: Security check validating incoming message origins to prevent cross-origin scripting vulnerabilities.
+- **Sync Indicator**: Visual indicator notifying users when content has successfully updated from a remote editor.
+- **Cursor Preservation**: Lightweight cursor save-and-restore logic based on character offset to prevent selection loss on remote updates.
+- **Live Event Log**: Dashboard-level list logging synchronization operations in real time.
+
+---
+
+## Assignment Requirements Coverage
+
+### Core Requirements
+
+- [x] Two independent iframe editors
+- [x] ContentEditable-based editor implementation
+- [x] Bold formatting
+- [x] Italic formatting
+- [x] Strikethrough formatting
+- [x] Bidirectional synchronization
+- [x] Host message broker
+- [x] Receiving iframe applies incoming HTML updates
+- [x] Infinite-loop prevention during message relaying
+
+### Additional & Bonus Features
+
+- [x] Origin validation for postMessage events
+- [x] Toolbar active button states
+- [x] Visual synchronization indicator
+- [x] Live synchronization event log
+- [x] Experimental cursor position preservation
+
+---
+
+## Architecture
+
+The host window acts as a central mediator, receiving messages from the editors and routing them to the destination frames.
 
 ```mermaid
 sequenceDiagram
-    autonumber
-    actor User
-    participant Editor A (Iframe)
-    participant Host Dashboard (Parent)
-    participant Editor B (Iframe)
-
-    User->>Editor A: Input / Style Change
-    Note over Editor A: Capture Selection & Content
-    Editor A->>Host Dashboard: postMessage(CONTENT_CHANGE, payload)
-    Note over Host Dashboard: Log event & Update Stats
-    Host Dashboard->>Editor B: postMessage(APPLY_CONTENT, payload)
-    Note over Editor B: Save Current Selection
-    Note over Editor B: Apply New InnerHTML
-    Note over Editor B: Restore Cursor / Selection
-    Note over Editor B: Flash "✓ Synced" Indicator
+autonumber
+participant EditorA as Editor A
+participant Host as Host Dashboard
+participant EditorB as Editor B
+EditorA->>Host: CONTENT_CHANGE
+Host->>EditorB: APPLY_CONTENT
+EditorB->>Host: CONTENT_CHANGE
+Host->>EditorA: APPLY_CONTENT
 ```
 
-1. **Change Detection**: When a input change or styling action occurs in a child editor (e.g. Editor A), it triggers an input listener and posts a `CONTENT_CHANGE` message to `window.parent`.
-2. **Event Routing**: The Host Dashboard listens to incoming window messages. It decodes the payload, registers the sync stats, adds an entry to the reactive `logStore`, and forwards the HTML payload to all other registered editor frames via `APPLY_CONTENT`.
-3. **Restoring Cursor State**: When Editor B receives `APPLY_CONTENT`, it saves the cursor's character offset from the start of the editor text content node, replaces `innerHTML`, and dynamically traverses the new text DOM nodes to restore the exact range and cursor position.
+### Flow description:
+
+1. User inputs or formats text in Editor A.
+2. Editor A transmits a `CONTENT_CHANGE` event containing the document HTML and its `editorId` to the host parent window.
+3. The host message broker intercepts the event, validates the origin, logs the transaction, and forwards an `APPLY_CONTENT` event to Editor B.
+4. Editor B receives the event, saves its current cursor position, sets the new `innerHTML`, and restores the cursor position.
 
 ---
 
-## 📁 File Structure Reference
+## Message Contracts
 
-* **[`public/editor.html`](file:///c:/Users/Sukuna/Web%20Development/educhunks-iframe-sync/public/editor.html)**: The sandboxed editor instance loaded into iframes. Contains the inline WYSIWYG editor container, custom formatting controls, selection tracking, and message receipt logic.
-* **[`src/components/Dashboard.tsx`](file:///c:/Users/Sukuna/Web%20Development/educhunks-iframe-sync/src/components/Dashboard.tsx)**: The main layout containing dashboard header, stat cards, editor layout, and logs.
-* **[`src/components/EditorFrame.tsx`](file:///c:/Users/Sukuna/Web%20Development/educhunks-iframe-sync/src/components/EditorFrame.tsx)**: Component that mounts the `iframe` and registers its `Window` context in the registry upon loading.
-* **[`src/iframe/iframeRegistry.ts`](file:///c:/Users/Sukuna/Web%20Development/educhunks-iframe-sync/src/iframe/iframeRegistry.ts)**: A registry mapping active iframe editor IDs to their corresponding browser window references.
-* **[`src/iframe/messageBroker.ts`](file:///c:/Users/Sukuna/Web%20Development/educhunks-iframe-sync/src/iframe/messageBroker.ts)**: Implements broadcast logic to route messages to other frames and append logs.
-* **[`src/iframe/setupMessageListener.ts`](file:///c:/Users/Sukuna/Web%20Development/educhunks-iframe-sync/src/iframe/setupMessageListener.ts)**: Initializer for the parent host message listener.
-* **[`src/logs/logStore.ts`](file:///c:/Users/Sukuna/Web%20Development/educhunks-iframe-sync/src/logs/logStore.ts)**: A lightweight reactive state store implementing the observer pattern for logging sync events.
+### CONTENT_CHANGE (Sent from editor to host)
+
+```ts
+{
+  type: "CONTENT_CHANGE",
+  payload: {
+    html: string;
+    sourceId: string;
+  }
+}
+```
+
+### APPLY_CONTENT (Sent from host to editor)
+
+```ts
+{
+  type: "APPLY_CONTENT",
+  payload: {
+    html: string;
+  }
+}
+```
 
 ---
 
-## 🛠️ Getting Started
+## Project Structure
+
+```text
+educhunks-iframe-sync/
+├── public/
+│   └── editor.html         # Isolated iframe editor page
+├── src/
+│   ├── components/
+│   │   ├── Dashboard.tsx   # Dashboard layout component
+│   │   ├── EditorFrame.tsx # Wrapper component mounting the editor iframe
+│   │   └── EventLog.tsx    # Live transaction logging component
+│   ├── iframe/
+│   │   ├── iframeRegistry.ts # Map caching reference to iframe windows
+│   │   ├── messageBroker.ts  # Handles routing logic
+│   │   └── setupMessageListener.ts # Attaches window listeners and origin check
+│   ├── logs/
+│   │   ├── logStore.ts     # Global react state container for sync logs
+│   │   └── types.ts
+│   ├── types/
+│   │   └── messages.ts     # Message contracts type definitions
+│   ├── App.tsx
+│   ├── index.css
+│   └── main.tsx
+```
+
+---
+
+## Running the Project
 
 ### Prerequisites
 
-Ensure you have [Node.js](https://nodejs.org) installed on your system.
+- Node.js (v18+)
+- npm
 
 ### Installation
 
-1. Install project dependencies:
-   ```bash
-   npm install
-   ```
+```bash
+npm install
+```
 
-2. Spin up the local development server:
-   ```bash
-   npm run dev
-   ```
+### Start Development Server
 
-3. Open the local address in your browser (typically `http://localhost:5173`).
+```bash
+npm run dev
+```
+
+The application will run locally at:
+
+```text
+http://localhost:5173
+```
